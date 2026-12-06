@@ -7,7 +7,7 @@ A native Windows version of **Axelay** (Super Nintendo, Konami 1992) with **two-
 >
 > Unofficial fan project, not affiliated with or endorsed by Konami. "Axelay" belongs to Konami.
 
-## What you get
+## What you get with this repository
 
 - The original game, running natively on Windows (SDL2 video, audio and controllers), at its normal speed.
 - **Two-player co-op** from the title menu (START 1P / START 2P / SET UP):
