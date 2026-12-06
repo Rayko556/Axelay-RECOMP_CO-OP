@@ -74,36 +74,6 @@ Controllers work too (the first one is player 1, the second player 2; or choose 
 
 During play: **F2** co-op on/off (testing), **F3** player 2 can be hit, **F4** player 2 in blue, **F5** next camera mode, **F11** fullscreen, **Esc** quit.
 
-## Building from source
-
-The code needs an MSYS2 UCRT64 shell on Windows (<https://www.msys2.org>):
-
-```
-pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-python
-python build_from_rom.py "Axelay (USA).sfc" --work game
-```
-
-That checks the ROM, translates it (`translate.py` uses `log.cdl`, a list of which ROM bytes are code or data, to turn the game's code into C), compiles everything and writes `game/axelay.exe`. Run `game/axelay.exe game/game.rom`.
-
-To make the packaged download (launcher plus portable tools), you also need `mingw-w64-ucrt-x86_64-tk` and `mingw-w64-ucrt-x86_64-python-pyinstaller`, plus three downloads that are only copied in: the Python "embeddable package", a portable MinGW-w64 gcc such as [w64devkit](https://github.com/skeeto/w64devkit), and the SDL2 "mingw" development package (SDL2, not SDL3):
-
-```
-sh make_launcher_exe.sh
-python build_release.py --out dist --launcher "pyi_dist/Axelay Launcher" --python <python-embed folder> --toolchain <w64devkit folder> --sdl2 <SDL2 folder> --slim
-```
-
-`launcher_selftest.py` and `launcher_uitest.py` test the launcher without a display. `docs/DEVELOPMENT_LOG.md` records how each part was worked out and how to run the headless test harness (`play.c`).
-
-## How it works, briefly
-
-`translate.py` reads the ROM and `log.cdl` and writes C for the game's 65816 code (`gen_all.c`, made on your machine and never committed). That C runs on a small runtime (`runtime.c`, `hw.c`) on top of the [LakeSnes](https://github.com/angelo-wf/LakeSnes) chip emulation for video, sound, DMA and controller input. Code the log never reached is run by a fallback interpreter (`interp.c`). The co-op logic (`coop.c`) swaps a second player's ship in and out of the game's memory around the game's own ship code.
-
-## Known rough edges
-
-- Some boss routines still look only at player 1 when they pick a target.
-- Lives are shared; separate lives per player are not available.
-- Tested on Windows with SDL2 only.
-
 ## Credits and licences
 
 The original code here is under the **MIT licence** (see `LICENSE`). Third-party components and their licences are listed in `NOTICE.txt`: LakeSnes (MIT), SDL2 (zlib), w64devkit/MinGW-w64 (GPL and others), Python (PSF), PyInstaller. The code/data log was recorded with [Mesen2](https://github.com/SourMesen/Mesen2), whose code is not used here.
