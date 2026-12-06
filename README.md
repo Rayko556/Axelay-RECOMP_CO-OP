@@ -24,7 +24,7 @@ A native Windows version of **Axelay** (Super Nintendo, Konami 1992) with **two-
   - *Player 1 only*: the camera watches player 1, as in a one-player game.
 - A small launcher window: load and check your ROM, build the game, set controllers and keys, play.
 
-  <img width="770" height="674" alt="image" src="https://github.com/user-attachments/assets/485ad8c4-5e1e-4853-b3a8-30a7cf1c1338" />
+<img width="931" height="816" alt="image" src="https://github.com/user-attachments/assets/4a0a9be4-6a3f-4b87-aee5-4db799ed5bbb" />
 
 
   <img width="733" height="644" alt="image" src="https://github.com/user-attachments/assets/9ebf7184-ecc8-49d9-ad81-dfdb7f1e7045" />
