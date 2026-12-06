@@ -1,0 +1,11 @@
+Third-party software
+--------------------
+LakeSnes (snes chip emulation: video, sound, DMA, input)  - MIT licence, see tools/src/third_party/lakesnes/LICENSE.txt
+SDL2                                                      - zlib licence, see tools/SDL2 (as supplied by libsdl.org)
+MinGW-w64 gcc toolchain                                   - GPL and other licences, see tools/toolchain (as supplied by its authors)
+Python                                                    - PSF licence, see tools/python
+Mesen2 was used (by the author of this port) to record which parts of the game code run; its output (log.cdl) is a list of
+code/data flags and contains no game code.
+
+"Axelay" is a game by Konami. This is an unofficial fan project, not affiliated with or endorsed by Konami.
+No ROM or game data is included or distributed.
