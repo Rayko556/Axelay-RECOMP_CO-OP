@@ -1,0 +1,195 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Axelay Co-op Recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Axelay (USA) ROM (.sfc or .smc), a clean 1 MB dump",
+      "help": "Patched, translated or other-region dumps are refused. The game is built on your PC from your own ROM; nothing of it is shipped.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "sfc",
+            "smc"
+          ]
+        }
+      ],
+      "dumps": [
+        {
+          "name": "Axelay (USA)",
+          "size": 1048576,
+          "crc32": "f812b533"
+        }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "game/axelay.exe"
+    ],
+    "args": [
+      "{install}/game/game.rom"
+    ]
+  },
+  "prepare": {
+    "program": [
+      "tools/python/python.exe"
+    ],
+    "args": [
+      "tools/src/build_from_rom.py",
+      "--prepare",
+      "--game={input:game}",
+      "--work={install}/game"
+    ],
+    "label": "Building the game from your ROM (a few minutes the first time)",
+    "done": [
+      "{install}/game/axelay.exe",
+      "{install}/game/game.rom"
+    ],
+    "keeps_copy": true
+  },
+  "settings": [
+    {
+      "id": "camera",
+      "label": "Co-op camera",
+      "group": "Co-op",
+      "in": "args",
+      "help": "Steady follows the middle of the two ships, so neither player gets dragged into a wall.",
+      "choices": [
+        {
+          "label": "Steady (Recommended)",
+          "args": [
+            "--coopcam",
+            "steady"
+          ]
+        },
+        {
+          "label": "Lead (Original Style)",
+          "args": [
+            "--coopcam",
+            "lead"
+          ]
+        },
+        {
+          "label": "Average",
+          "args": [
+            "--coopcam",
+            "average"
+          ]
+        },
+        {
+          "label": "Player 1 only",
+          "args": [
+            "--coopcam",
+            "p1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enemy_health",
+      "label": "Enemy health with two players",
+      "group": "Co-op",
+      "in": "args",
+      "help": "Enemies and bosses take more hits when both players are flying.",
+      "choices": [
+        {
+          "label": "Normal",
+          "args": [
+            "--enemy-health",
+            "100"
+          ]
+        },
+        {
+          "label": "+50%",
+          "args": [
+            "--enemy-health",
+            "150"
+          ]
+        },
+        {
+          "label": "Double",
+          "args": [
+            "--enemy-health",
+            "200"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2_hits",
+      "label": "Enemies can hit player 2",
+      "group": "Co-op",
+      "in": "args",
+      "help": "Turn off to make player 2 unhurtable, handy for young players.",
+      "choices": [
+        {
+          "label": "On",
+          "args": [
+            "--p2hits",
+            "on"
+          ]
+        },
+        {
+          "label": "Off",
+          "args": [
+            "--p2hits",
+            "off"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "label": "Player 2 can join a one-player game",
+      "group": "Co-op",
+      "in": "args",
+      "help": "Press Start on the other controller to bring player 2 in (costs one spare ship).",
+      "choices": [
+        {
+          "label": "On",
+          "args": [
+            "--join",
+            "on"
+          ]
+        },
+        {
+          "label": "Off",
+          "args": [
+            "--join",
+            "off"
+          ]
+        }
+      ]
+    }
+  ],
+  "saves": [
+    "{data}/axelay_controls.txt"
+  ],
+  "folders": {
+    "game": [
+      {
+        "path": "{install}/game"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}/logs"
+      }
+    ],
+    "settings": [
+      {
+        "path": "{data}"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "settings",
+      "label": "Open Settings Folder",
+      "open": "settings"
+    }
+  ]
+}
