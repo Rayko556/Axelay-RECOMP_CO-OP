@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "game": "axelay-recomp-co-op",
+  "source": "events",
+  "console": "snes",
+  "copies": ["sha1:5ef7d869547a47cfb73402151330140a83ffed45"],
+  "versions": ">=1.4.0",
+  "achievements": [
+    {"id": 1, "title": "Takeoff", "description": "Clear Stage 1", "points": 5, "type": "progression", "event": "stage_clear_1", "icon": "rocket"},
+    {"id": 2, "title": "Second Wave", "description": "Clear Stage 2", "points": 5, "type": "progression", "event": "stage_clear_2", "icon": "rocket"},
+    {"id": 3, "title": "Deep Strike", "description": "Clear Stage 3", "points": 10, "type": "progression", "event": "stage_clear_3", "icon": "rocket"},
+    {"id": 4, "title": "Past the Midpoint", "description": "Clear Stage 4", "points": 10, "type": "progression", "event": "stage_clear_4", "icon": "rocket"},
+    {"id": 5, "title": "Final Approach", "description": "Clear Stage 5", "points": 10, "type": "progression", "event": "stage_clear_5", "icon": "rocket"},
+    {"id": 6, "title": "Mission Accomplished", "description": "Clear Stage 6 and beat the game, on any difficulty", "points": 25, "type": "win", "event": "beat_game", "icon": "trophy"},
+    {"id": 7, "title": "Wingmates", "description": "Clear a stage with two players flying together", "points": 5, "bonus": true, "event": "coop_stage_clear", "icon": "together"},
+    {"id": 8, "title": "Two Pilots, Easy Skies", "description": "Beat the game in two-player co-op on Easy, starting from Stage 1 with two players the whole way", "points": 10, "bonus": true, "event": "beat_game_coop_easy", "icon": "together:green"},
+    {"id": 9, "title": "Two Pilots, One Mission", "description": "Beat the game in two-player co-op on Normal, starting from Stage 1 with two players the whole way", "points": 25, "bonus": true, "event": "beat_game_coop_normal", "icon": "together:blue"},
+    {"id": 10, "title": "Two Pilots, No Mercy", "description": "Beat the game in two-player co-op on Hard, starting from Stage 1 with two players the whole way", "points": 50, "bonus": true, "event": "beat_game_coop_hard", "icon": "together:red"},
+    {"id": 11, "title": "Lone Ace", "description": "Beat the game on Hard with one player the whole way", "points": 50, "bonus": true, "event": "beat_game_solo_hard", "icon": "crown"},
+    {"id": 12, "title": "Heavy Armor", "description": "Beat the game in two-player co-op on Hard with enemy health set to +50% or higher", "points": 50, "bonus": true, "event": "beat_hard_hp150", "icon": "shield:orange"},
+    {"id": 13, "title": "Double Trouble", "description": "Beat the game in two-player co-op on Hard with enemy health set to Double", "points": 50, "bonus": true, "event": "beat_hard_hp200", "icon": "skull:purple"},
+    {"id": 14, "title": "Threading the Needle", "description": "Fly Stage 1's tight turns with two players, from the first turn to the last, with nobody hit, no weapon lost and no ship lost", "points": 25, "bonus": true, "event": "clean_turns_stage1", "icon": "target"},
+    {"id": 15, "title": "Pipe Dream", "description": "Fly both of Stage 3's pipe corridors with two players, with nobody hit, no weapon lost and no ship lost in either", "points": 50, "bonus": true, "event": "clean_pipes_stage3", "icon": "bolt:cyan"}
+  ]
+}
