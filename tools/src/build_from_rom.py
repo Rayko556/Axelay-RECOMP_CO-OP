@@ -23,7 +23,26 @@ HERE = Path(__file__).resolve().parent
 EXPECT_CRC = 0xF812B533
 EXPECT_SIZE = 0x100000
 LAKE = "apu cart cpu dma dsp input ppu snes snes_other spc statehandler".split()
+ACH_DIR = "third_party/recomp-achievements"        # Recomp Achievements (and its rcheevos / cJSON), compiled into the game
+ACH_FLAGS = ["-O2", "-std=gnu99", "-DRC_DISABLE_LUA"]
+
+
+def ach_sources(src):
+    """The library files the game needs: (path, object name). rcheevos' rule engine, cJSON and the library itself."""
+    root = Path(src) / ACH_DIR
+    files = [root / "src" / "rl_achievements.c", root / "src" / "rl_ra.c", root / "third_party" / "cjson" / "cJSON.c"]
+    files += sorted((root / "third_party" / "rcheevos" / "src" / "runtime").glob("*.c"))
+    files += sorted((root / "third_party" / "rcheevos" / "src" / "util").glob("*.c"))
+    return [(f, "ach_" + f.stem) for f in files]
+
+
+def ach_includes(src):
+    root = Path(src) / ACH_DIR
+    return [f"-I{root / 'include'}", f"-I{root / 'third_party' / 'rcheevos' / 'include'}",
+            f"-I{root / 'third_party' / 'rcheevos' / 'src'}", f"-I{root / 'third_party' / 'cjson'}"]
 IS_WIN = os.name == "nt"
+PREPARE = False                      # --prepare: the RecompLauncher setup step (prints "progress <0..1> <text>" lines, no window)
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0       # CREATE_NO_WINDOW
 EXE = ".exe" if IS_WIN else ""
 STEPS = 6
 
@@ -38,8 +57,17 @@ def say(msg):
     print(msg, flush=True)
 
 
+def progress(frac, text):
+    if PREPARE:
+        say(f"progress {frac:.2f} {text}")
+
+
+STEP_PROGRESS = {1: 0.02, 2: 0.05, 3: 0.08, 4: 0.15, 5: 0.93, 6: 1.0}       # compiling is most of the time, see build()
+
+
 def step(n, text):
     say(f"## {n}/{STEPS} {text}")
+    progress(STEP_PROGRESS.get(n, 0.0), text)
 
 
 # ---------------------------------------------------------------- the ROM
@@ -142,11 +170,37 @@ def file_hash(*paths, extra=""):
 
 
 def run(cmd, cwd=None, code=4, what="command"):
-    r = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    r = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=NO_WINDOW)
     if r.returncode != 0:
         tail = "\n".join(r.stdout.strip().splitlines()[-25:])
         raise Fail(code, f"{what} failed:\n{tail}")
     return r.stdout
+
+
+def build_stamp(src, work):
+    """One hash of everything the built game depends on (the tool and runtime sources, the code log and the ROM the game runs from)."""
+    src = Path(src)
+    files = [src / n for n in ("translate.py", "axelay_disasm.py", "log.cdl", "missed_entries.txt")]
+    files += sorted(src.glob("*.c")) + sorted(src.glob("*.h"))
+    files += sorted((src / "third_party" / "lakesnes").glob("*.[ch]"))
+    files += sorted(f for f in (src / ACH_DIR).rglob("*") if f.suffix in (".c", ".h"))
+    files.append(Path(work) / "game.rom")
+    h = hashlib.sha256()
+    for f in files:
+        h.update(f.name.encode())
+        h.update(f.read_bytes() if f.is_file() else b"-")
+    return h.hexdigest()
+
+
+def is_current(a, target="axelay"):
+    """True when the game in the work folder was built from these sources and the ROM copy that is already there."""
+    work = Path(a.work).resolve()
+    exe = work / (target + EXE)
+    stamp = work / "built.stamp"
+    try:
+        return exe.is_file() and stamp.is_file() and stamp.read_text() == build_stamp(Path(a.src).resolve(), work)
+    except OSError:
+        return False
 
 
 def build(a):
@@ -155,6 +209,8 @@ def build(a):
     obj = work / "obj"
     obj.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
+    (work / "built.stamp").unlink(missing_ok=True)                # a cancelled run leaves nothing that looks finished
+    (work / ("axelay.tmp" + EXE)).unlink(missing_ok=True)
 
     step(1, "Checking the ROM")
     ok, msg, rom = check_rom(a.rom)
@@ -191,13 +247,17 @@ def build(a):
         stamp_file.write_text(stamp)
 
     step(4, "Compiling (the first time takes a minute or two)")
-    headers = sorted(glob.glob(str(src / "*.h")) + glob.glob(str(src / "third_party" / "lakesnes" / "*.h")))
+    headers = sorted(glob.glob(str(src / "*.h")) + glob.glob(str(src / "third_party" / "lakesnes" / "*.h"))
+                     + glob.glob(str(src / ACH_DIR / "**" / "*.h"), recursive=True))
     hdr_hash = file_hash(*headers)
     inc = [f"-I{src}", f"-I{src / 'third_party' / 'lakesnes'}"]
     jobs = []       # (object path, source path, flags)
     jobs.append((obj / "gen_all.o", gen, ["-O1", "-DTRACE_PC"] + inc, [stamp]))
     for n in ("runtime", "hw", "interp", "coop"):
         jobs.append((obj / f"{n}.o", src / f"{n}.c", ["-O2", "-DTRACE_PC"] + inc, []))
+    jobs.append((obj / "ach.o", src / "ach.c", ["-O2", "-DTRACE_PC"] + inc + ach_includes(src), []))
+    for f, oname in ach_sources(src):
+        jobs.append((obj / f"{oname}.o", f, ACH_FLAGS + ach_includes(src), []))
     for n in LAKE:
         jobs.append((obj / f"lake_{n}.o", src / "third_party" / "lakesnes" / f"{n}.c", ["-O2"], []))
     main_src = "sdl_main" if want_sdl else "play"
@@ -225,19 +285,23 @@ def build(a):
             f.result()
             done += 1
             say(f"  compiled {f.result()}  ({done}/{len(todo)})")
+            progress(0.15 + 0.78 * done / max(1, len(todo)), f"Compiling ({done}/{len(todo)})")
 
     step(5, "Linking")
     objs = [str(j[0]) for j in jobs]
     exe_name = ("axelay" if want_sdl else "play") + EXE
     exe = work / exe_name
-    link = [cc, "-o", str(exe), *objs, *slibs, "-lm"]
+    tmp_exe = work / ("axelay.tmp" + EXE)                         # linked under another name, so a cancelled link never leaves a half exe
+    link = [cc, "-o", str(tmp_exe), *objs, *slibs, "-lm"]
     if IS_WIN and want_sdl:
         link.insert(1, "-static-libgcc")
         if a.console:
             link = [x for x in link if x != "-mwindows"]
     run(link, code=4, what="linking")
+    os.replace(tmp_exe, exe)
     if sdll:
         shutil.copy2(sdll, work / "SDL2.dll")
+    (work / "built.stamp").write_text(build_stamp(src, work))
 
     step(6, "Done")
     say(f"built {exe} in {time.time() - t0:.0f} s")
@@ -246,7 +310,10 @@ def build(a):
 
 def main():
     ap = argparse.ArgumentParser(description="Build the native Axelay game from your own ROM.")
-    ap.add_argument("rom", help="your Axelay (USA) ROM (.sfc / .smc)")
+    ap.add_argument("rom", nargs="?", help="your Axelay (USA) ROM (.sfc / .smc)")
+    ap.add_argument("--rom", "--game", dest="rom_opt", help="the same, as one argument (RecompLauncher passes --game=<path>)")
+    ap.add_argument("--prepare", action="store_true",
+                    help="RecompLauncher setup step: no window, prints 'progress <0..1> <text>' lines, builds only when needed, exit 0 = done")
     ap.add_argument("--check", action="store_true", help="only check the ROM")
     ap.add_argument("--src", default=str(HERE), help="folder with the tool and runtime sources (default: next to this script)")
     ap.add_argument("--work", default=str(HERE / "build_cache"), help="where the build goes (default: ./build_cache)")
@@ -258,7 +325,30 @@ def main():
     ap.add_argument("--console", action="store_true", help="Windows: keep a console window (shows messages)")
     ap.add_argument("--force", action="store_true", help="rebuild everything")
     a = ap.parse_args()
+    a.rom = a.rom_opt or a.rom
+    global PREPARE
+    PREPARE = a.prepare
+    if a.prepare and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")                  # RecompLauncher reads what the step prints as UTF-8
     try:
+        if a.prepare:
+            work = Path(a.work).resolve()
+            kept = work / "game.rom"                              # the ROM copy the first build kept: later builds (a new release) use it
+            if not a.rom and kept.is_file():
+                a.rom = str(kept)
+            if a.rom:
+                ok, msg, rom = check_rom(a.rom)
+                if not ok:
+                    say(f"wrong-input game {msg}")                # RecompLauncher sends the player back to pick the file again
+                    raise Fail(2, msg)
+                if is_current(a, a.target) and kept.is_file() and kept.read_bytes() == rom:
+                    progress(1.0, "Already built")
+                    return 0
+        elif not a.rom:
+            raise Fail(2, "No ROM given. Pick your own Axelay (USA) ROM.")
+        if not a.rom:
+            say("wrong-input game No ROM was given and none is kept from an earlier build. Pick your own Axelay (USA) ROM.")
+            raise Fail(2, "No ROM given. Pick your own Axelay (USA) ROM.")
         if a.check:
             ok, msg, _ = check_rom(a.rom)
             say(msg)
@@ -266,9 +356,13 @@ def main():
             return 0 if ok else 2
         Path(a.work).mkdir(parents=True, exist_ok=True)
         exe = build(a)
-        say(f"RESULT ok {exe}")
+        if not a.prepare:
+            say(f"RESULT ok {exe}")
         return 0
     except Fail as e:
+        if a.prepare:                                             # the reason goes last, in words a player can act on
+            say(e.msg)
+            return e.code
         say(f"RESULT error {e.msg.splitlines()[0]}")
         if "\n" in e.msg:
             say(e.msg)

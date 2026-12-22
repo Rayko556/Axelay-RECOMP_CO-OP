@@ -51,4 +51,11 @@ void coop_wsel_count(Cpu *c);
 int  coop_wsel_done(Cpu *c);
 int  coop_wsel_p1_done(Cpu *c);
 int  coop_turbo(void);
+
+/* for the achievement code (ach.c) */
+extern unsigned g_ship_losses[3];     /* ships lost so far: [1] player 1, [2] player 2 */
+int  coop_in_p2(void);                /* player 2's turn is running (its memory is swapped into the game's) */
+int  coop_p2_present(void);           /* player 2 is flying in this stage */
+int  coop_enemy_health_percent(void); /* 100 = original; only used in two-player play */
+uint16_t coop_p2_word(uint16_t addr); /* a word of player 2's private context ($0322, $0330...) */
 #endif

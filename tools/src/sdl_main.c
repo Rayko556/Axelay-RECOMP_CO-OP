@@ -11,8 +11,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#define MAKE_DIR(p) _mkdir(p)
+#else
+#include <unistd.h>
+#define MAKE_DIR(p) mkdir((p), 0777)
+#endif
 #include "hw.h"
 #include "coop.h"
+#include "ach.h"
 
 #define AUDIO_RATE 48000
 #define SNES_FPS 60.0988
@@ -41,6 +50,7 @@ static int input_mode_from(const char *s) {
 static int kb_active(int player) { return g_input_mode[player - 1] == IN_AUTO || g_input_mode[player - 1] == IN_KEYBOARD; }
 
 static void quit_now(int code) {
+    ach_stop();
     if (g_audio) { SDL_PauseAudioDevice(g_audio, 1); SDL_CloseAudioDevice(g_audio); }
     if (g_tex) SDL_DestroyTexture(g_tex);
     if (g_ren) SDL_DestroyRenderer(g_ren);
@@ -108,12 +118,97 @@ static const char DEFAULT_CONTROLS[] =
     "pad a B\npad b A\npad x Y\npad y X\npad leftshoulder L\npad rightshoulder R\n"
     "pad back SELECT\npad start START\npad dpup UP\npad dpdown DOWN\npad dpleft LEFT\npad dpright RIGHT\n";
 
+/* Where the controls file lives: next to the program, or in RECOMPLAUNCHER_DATA when RecompLauncher starts the game
+ * (that folder survives updates). Without the variable nothing changes. */
+static const char *controls_path(void) {
+    static char path[1100];
+    if (!path[0]) {
+        const char *d = getenv("RECOMPLAUNCHER_DATA");
+        if (d && *d) snprintf(path, sizeof path, "%s/axelay_controls.txt", d);
+        else snprintf(path, sizeof path, "axelay_controls.txt");
+    }
+    return path;
+}
+
+/* with RecompLauncher: keep the game's messages in <data>/logs/axelay.log (the last two runs), for crash reports */
+static void redirect_log(void) {
+    const char *d = getenv("RECOMPLAUNCHER_DATA");
+    if (!d || !*d) return;
+    char dir[1100], cur[1200], prev[1200];
+    snprintf(dir, sizeof dir, "%s/logs", d);
+    MAKE_DIR(d);
+    MAKE_DIR(dir);
+    snprintf(cur, sizeof cur, "%s/axelay.log", dir);
+    snprintf(prev, sizeof prev, "%s/axelay.prev.log", dir);
+    remove(prev);
+    rename(cur, prev);
+    if (!freopen(cur, "w", stderr)) { /* no log, the game still runs */ }
+    setvbuf(stderr, NULL, _IONBF, 0);
+}
+
+/* one setting as it is written in the controls file ("coopcam steady"); 1 when it was one */
+static int apply_setting(const char *line) {
+    if (strncmp(line, "enemy_health ", 13) == 0) {
+        coop_set_enemy_health(atoi(line + 13));
+    } else if (strncmp(line, "join ", 5) == 0) {
+        coop_set_join(strstr(line + 5, "on") != NULL);
+    } else if (strncmp(line, "p2hits ", 7) == 0) {
+        g_coop_hits = (strstr(line + 7, "on") != NULL);
+    } else if (strncmp(line, "p2tint ", 7) == 0) {
+        g_ppu_alt_tint = (strstr(line + 7, "on") != NULL);
+    } else if (strncmp(line, "p1_input ", 9) == 0) {
+        g_input_mode[0] = input_mode_from(line + 9);
+    } else if (strncmp(line, "p2_input ", 9) == 0) {
+        g_input_mode[1] = input_mode_from(line + 9);
+    } else if (strncmp(line, "coopcam ", 8) == 0) {
+        coop_cam_set(line + 8);
+    } else if (strncmp(line, "coop ", 5) == 0) {
+        g_coop = (strstr(line + 5, "on") != NULL);
+    } else if (strncmp(line, "cpu_speed ", 10) == 0) {
+        hw_set_cpu_speed(atof(line + 10));
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
+/* command-line options (RecompLauncher passes the player's picks this way); they win over the controls file.
+ * Returns the ROM path: the first argument that is not an option or an option's value. */
+static const char *CLI_OPTS[][2] = { {"--coopcam", "coopcam"}, {"--enemy-health", "enemy_health"}, {"--p2hits", "p2hits"},
+                                     {"--join", "join"}, {"--p2tint", "p2tint"} };
+static const char *cli_rom_path(int argc, char **argv) {
+    const char *rom = NULL;
+    for (int i = 1; i < argc; i++) {
+        int took = 0;
+        for (size_t k = 0; k < sizeof CLI_OPTS / sizeof CLI_OPTS[0] && !took; k++) {
+            size_t n = strlen(CLI_OPTS[k][0]);
+            if (strncmp(argv[i], CLI_OPTS[k][0], n) == 0 && (argv[i][n] == '=' || argv[i][n] == 0)) took = argv[i][n] == '=' ? 1 : 2;
+        }
+        if (took == 2) i++;
+        if (!took && !rom && strncmp(argv[i], "--", 2) != 0) rom = argv[i];
+    }
+    return rom;
+}
+static void apply_cli(int argc, char **argv) {
+    for (int i = 1; i < argc; i++) {
+        for (size_t k = 0; k < sizeof CLI_OPTS / sizeof CLI_OPTS[0]; k++) {
+            size_t n = strlen(CLI_OPTS[k][0]);
+            if (strncmp(argv[i], CLI_OPTS[k][0], n) != 0) continue;
+            const char *val = argv[i][n] == '=' ? argv[i] + n + 1 : (argv[i][n] == 0 && i + 1 < argc ? argv[i + 1] : NULL);
+            if (!val) continue;
+            char line[200];
+            snprintf(line, sizeof line, "%s %s", CLI_OPTS[k][1], val);
+            apply_setting(line);
+        }
+    }
+}
+
 static void load_controls(void) {
-    FILE *f = fopen("axelay_controls.txt", "rb");
+    FILE *f = fopen(controls_path(), "rb");
     if (!f) {
-        f = fopen("axelay_controls.txt", "wb");
+        f = fopen(controls_path(), "wb");
         if (f) { fwrite(DEFAULT_CONTROLS, 1, sizeof DEFAULT_CONTROLS - 1, f); fclose(f); }
-        f = fopen("axelay_controls.txt", "rb");
+        f = fopen(controls_path(), "rb");
     }
     char text[8192];
     size_t n = 0;
@@ -126,24 +221,8 @@ static void load_controls(void) {
         if (next) *next++ = 0;
         char *cr = strchr(line, '\r'); if (cr) *cr = 0;
         while (*line == ' ' || *line == '\t') line++;
-        if (strncmp(line, "enemy_health ", 13) == 0) {
-            coop_set_enemy_health(atoi(line + 13));
-        } else if (strncmp(line, "join ", 5) == 0) {
-            coop_set_join(strstr(line + 5, "on") != NULL);
-        } else if (strncmp(line, "p2hits ", 7) == 0) {
-            g_coop_hits = (strstr(line + 7, "on") != NULL);
-        } else if (strncmp(line, "p2tint ", 7) == 0) {
-            g_ppu_alt_tint = (strstr(line + 7, "on") != NULL);
-        } else if (strncmp(line, "p1_input ", 9) == 0) {
-            g_input_mode[0] = input_mode_from(line + 9);
-        } else if (strncmp(line, "p2_input ", 9) == 0) {
-            g_input_mode[1] = input_mode_from(line + 9);
-        } else if (strncmp(line, "coopcam ", 8) == 0) {
-            coop_cam_set(line + 8);
-        } else if (strncmp(line, "coop ", 5) == 0) {
-            g_coop = (strstr(line + 5, "on") != NULL);
-        } else if (strncmp(line, "cpu_speed ", 10) == 0) {
-            hw_set_cpu_speed(atof(line + 10));
+        if (apply_setting(line)) {
+            /* handled */
         } else if (*line && *line != '#') {
             char *last = strrchr(line, ' ');
             if (strncmp(line, "key ", 4) == 0 && last && g_nkeys < 96) {
@@ -246,6 +325,7 @@ static void pump_events(void) {
             if (e.key.repeat) break;
             if (e.key.keysym.sym == SDLK_ESCAPE) quit_now(0);
             if (e.key.keysym.sym == SDLK_F2) { g_coop = !g_coop; if (!g_coop) coop_reset(); }            /* co-op on/off */
+            if (e.key.keysym.sym == SDLK_F6) ach_mark();                                                   /* measuring aid (ACHLOG=1) */
             if (e.key.keysym.sym == SDLK_F5) coop_cam_next();                                            /* camera mode */
             if (e.key.keysym.sym == SDLK_F3) g_coop_hits = !g_coop_hits;                                /* player 2 can be hit */
             if (e.key.keysym.sym == SDLK_F4) g_ppu_alt_tint = !g_ppu_alt_tint;   /* player 2 in blue */
@@ -291,6 +371,7 @@ static void pump_events(void) {
 static void frame_cb(Cpu *c) {
     (void)c;
     pump_events();
+    ach_frame();              /* Recomp Achievements: does nothing unless RecompLauncher started the game */
 
     /* show the real frame rate in the title bar */
     {
@@ -353,12 +434,27 @@ static uint32_t crc32_buf(const uint8_t *p, size_t n) {
 
 int main(int argc, char **argv) {
     SDL_SetMainReady();
-    const char *path = argc > 1 ? argv[1] : "Axelay (USA).sfc";
+    redirect_log();
+    const char *path = cli_rom_path(argc, argv);
+    if (!path) path = "Axelay (USA).sfc";
     FILE *f = fopen(path, "rb");
     if (!f) { fprintf(stderr, "Cannot open ROM: %s\n", path); return 1; }
     uint8_t *rom = malloc(0x800000);
     size_t len = fread(rom, 1, 0x800000, f);
     fclose(f);
+
+    {   /* keep axelay_controls.txt and game_log.txt next to axelay.exe, whatever folder a launcher starts us from
+         * (the ROM was opened above, relative to the caller, so a relative ROM path still works) */
+        char *base = SDL_GetBasePath();
+        if (base) {
+#ifdef _WIN32
+            if (_chdir(base) != 0) { /* stay where we are */ }
+#else
+            if (chdir(base) != 0) { /* stay where we are */ }
+#endif
+            SDL_free(base);
+        }
+    }
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -397,6 +493,7 @@ int main(int argc, char **argv) {
     if (g_audio) SDL_PauseAudioDevice(g_audio, 0);
     else fprintf(stderr, "No audio device: %s (continuing without sound)\n", SDL_GetError());
     load_controls();          /* it says which player uses which device */
+    apply_cli(argc, argv);    /* options from the command line win over the file */
 
     if (!hw_init(rom, len)) { fprintf(stderr, "Could not load ROM\n"); quit_now(1); }
     g_hw_up = 1;
@@ -404,6 +501,7 @@ int main(int argc, char **argv) {
     free(rom);
     Cpu c;
     hw_start_cpu(&c);
+    ach_start();
     uint32_t reset = hw_bus_read(0x00FFFC) | (hw_bus_read(0x00FFFD) << 8);
 
     g_freq = SDL_GetPerformanceFrequency();

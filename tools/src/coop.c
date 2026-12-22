@@ -254,8 +254,10 @@ void coop_frame_begin(Cpu *c) {
  *  - with the pool at zero a ship can still be flying; losing it must not wrap the counter round;
  *  - when the pool runs out the game declares game over, which is only right if the OTHER ship is
  *    gone too. */
+unsigned g_ship_losses[3];                          /* ships lost so far, [1] = player 1, [2] = player 2 (read by the achievement code) */
 void coop_before_life_loss(Cpu *c) {
     (void)c;
+    g_ship_losses[in_p2 ? 2 : 1]++;
     LOG("%s loses a ship (lives %d -> %d)", in_p2 ? "second ship" : "main ship", rw(0x005E), rw(0x005E) ? rw(0x005E) - 1 : 0);
     if (g_coop && rw(0x005E) == 0) ww(0x005E, 1);     /* so the decrement lands on 0, not $FFFF */
 }
@@ -506,6 +508,14 @@ void coop_p2_force_weapon(int type) {                  /* slot 0 = this weapon, 
     p2.sc[7] = (uint16_t)type; p2.mem[0x0E] = 0; p2.mem[0x0F] = 0;
 }
 int coop_p2_state(void) { return !p2.exists ? -1 : p2.out ? -2 : (p2.mem[0] | (p2.mem[2] << 8)); }
+/* what the achievement code needs to know about player 2 (see ach.c) */
+int coop_in_p2(void) { return in_p2; }
+int coop_p2_present(void) { return p2.exists && !p2.out; }
+int coop_enemy_health_percent(void) { return enemy_hp_scale; }
+uint16_t coop_p2_word(uint16_t addr) {                 /* one of player 2's private words ($0322 hit timer, $0330... weapon slots) */
+    for (unsigned i = 0; i < NSCAL; i++) if (SCAL[i] == addr) return p2.sc[i];
+    return 0;
+}
 int coop_p2_shots(void) {
     int n = 0;
     for (int s = 4; s < 28; s++) if (p2.mem[0x18 + s * 24] | p2.mem[0x19 + s * 24]) n++;
@@ -613,11 +623,11 @@ void coop_enemy_target(Cpu *c) {
  * each real ship is pulled back by its OWN spring, exactly as in single player (so both ships feel the same,
  * and a ship that is not pushing rests at the spring's centre). Which virtual ship the camera sees is the mode:
  *    CAM_P1      player 1 alone sets the pan (what a single-player game does); player 2 follows.
- *    (CAM_LEAD   confirmed in real play to make the tight sections smoother.)
+ *    (CAM_STEADY is the default: confirmed in real play to be the easiest for two players.)
  *    CAM_LEAD    whichever ship is furthest from the rest position (pushing hardest) sets the pan, so the player
  *                who needs to turn gets the full pan and the other cannot slow it by sitting still.
  *    CAM_AVERAGE the midpoint of both ships, so the pan is the average of both players' pushes.
- *    CAM_STEADY  is the default: stage 4's rules on every stage that scrolls by a spring: the camera follows the midpoint of the two ships and
+ *    CAM_STEADY  stage 4's rules on every stage that scrolls by a spring: the camera follows the midpoint of the two ships and
  *                both ships are moved back by exactly what the scroll moved, so each keeps its place in the world and nobody
  *                is dragged along (or into a wall) by the other one's push. On stages 1 and 3 the game scrolls twice the pull
  *                and pulls the ship back once, so a ship drifts forward through the world; here the ships are pulled twice,

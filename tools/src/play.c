@@ -12,6 +12,7 @@
 #include <string.h>
 #include "hw.h"
 #include "coop.h"
+#include "ach.h"
 
 static jmp_buf g_stop;
 static const char *g_reason = "frame limit reached";
@@ -84,6 +85,32 @@ static void script(unsigned f) {
 static void frame_cb(Cpu *c) {
     (void)c;
     unsigned f = g_hw_frames;
+    if (getenv("COOPON") && f == (unsigned)atoi(getenv("COOPON"))) g_coop = 1;      /* test aid: switch two-player mode on at this frame */
+    {   /* test aid: ACHFAKE="frame:state:stage" shows the achievement code a made-up state for one frame, then puts the real one back
+         * (for states the headless run cannot reach on its own) */
+        unsigned ff = 0, fs = 0, fg = 0; const char *e = getenv("ACHFAKE");
+        if (e && sscanf(e, "%u:%x:%u", &ff, &fs, &fg) == 3 && ff == f) {
+            uint8_t s0 = hw_peek_wram(0x32), g0 = hw_peek_wram(0x1E62);
+            hw_poke_wram(0x32, (uint8_t)fs); hw_poke_wram(0x1E62, (uint8_t)fg); ach_frame();
+            hw_poke_wram(0x32, s0); hw_poke_wram(0x1E62, g0);
+        } else ach_frame();
+    }
+    if (getenv("WPOKE")) {                 /* test aid: WPOKE="frame:addr:byte,..." (hex addr and byte) pokes one byte of work RAM at that frame */
+        char *l = strdup(getenv("WPOKE")), *sv = NULL;
+        for (char *tok = strtok_r(l, ",", &sv); tok; tok = strtok_r(NULL, ",", &sv)) {
+            unsigned pf = 0, pa = 0, pv = 0;
+            if (sscanf(tok, "%u:%x:%x", &pf, &pa, &pv) == 3 && pf == f) hw_poke_wram(pa, (uint8_t)pv);
+        }
+        free(l);
+    }
+    if (getenv("ACHPOKE")) {               /* test aid: ACHPOKE="frame:state:stage[:difficulty],..." sets $32, $1E62 (and $1E5A) at that frame */
+        char *l = strdup(getenv("ACHPOKE")), *sv = NULL;
+        for (char *tok = strtok_r(l, ",", &sv); tok; tok = strtok_r(NULL, ",", &sv)) {
+            unsigned pf = 0, ps = 0, pg = 0; int pd = -1;
+            if (sscanf(tok, "%u:%x:%u:%d", &pf, &ps, &pg, &pd) >= 3 && pf == f) { hw_poke_wram(0x32, (uint8_t)ps); hw_poke_wram(0x1E62, (uint8_t)pg); if (pd >= 0) hw_poke_wram(0x1E5A, (uint8_t)pd); }
+        }
+        free(l);
+    }
     {
         static int last_ed = -1, shown;
         int ed = hw_peek_wram(0xED);
@@ -243,8 +270,10 @@ int main(int argc, char **argv) {
     if (!hw_init(rom, n)) { fprintf(stderr, "could not load ROM\n"); return 1; }
     Cpu c;
     hw_start_cpu(&c);
+    ach_start();
     uint32_t reset = hw_bus_read(0x00FFFC) | (hw_bus_read(0x00FFFD) << 8);
     if (getenv("COOP")) g_coop = atoi(getenv("COOP"));
+    if (getenv("P2HITS")) g_coop_hits = atoi(getenv("P2HITS"));          /* test aid: 0 = player 2 cannot be hit */
     atexit(shot_report); 
     if (getenv("STAGES")) { extern void hw_stage_report(void); atexit(hw_stage_report); }
     if (getenv("POSRD")) { extern void hw_posread_report(void); atexit(hw_posread_report); }

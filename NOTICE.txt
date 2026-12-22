@@ -1,11 +1,34 @@
+Axelay co-op recomp - notices
+=============================
+
+This project is an unofficial fan project. "Axelay" and all of the game's code, graphics and sound belong to Konami.
+It is not affiliated with or endorsed by Konami. No ROM, game code, translated game code or game art is included or
+distributed: the game is built on the player's own PC from the player's own copy of the ROM, and the result stays there.
+
+The original code of this project is under the MIT licence (see LICENSE).
+
 Third-party software
 --------------------
-LakeSnes (snes chip emulation: video, sound, DMA, input)  - MIT licence, see tools/src/third_party/lakesnes/LICENSE.txt
-SDL2                                                      - zlib licence, see tools/SDL2 (as supplied by libsdl.org)
-MinGW-w64 gcc toolchain                                   - GPL and other licences, see tools/toolchain (as supplied by its authors)
-Python                                                    - PSF licence, see tools/python
-Mesen2 was used (by the author of this port) to record which parts of the game code run; its output (log.cdl) is a list of
-code/data flags and contains no game code.
+LakeSnes     snes chip emulation (video, sound, DMA, input)   MIT licence, copyright angelo_wf and contributors
+             included in third_party/lakesnes (tools/src/third_party/lakesnes in the packaged folder), see its LICENSE.txt
+Recomp Achievements   achievements through RecompLauncher             Recomp Achievements License 1.0, copyright (c) 2026 Ripalda
+             https://github.com/elripalda/RecompAchievements. Free for any game; its licence and copyright notice stay with the
+             source in third_party/recomp-achievements (tools/src/third_party/recomp-achievements in the packaged folder).
+             Parts of it: rcheevos (MIT, RetroAchievements.org, third_party/recomp-achievements/third_party/rcheevos/LICENSE) and
+             cJSON (MIT, Dave Gamble and cJSON contributors, third_party/recomp-achievements/third_party/cjson/LICENSE).
+             Only the part for RecompLauncher is built in; its optional RetroAchievements (internet) part is not included.
+SDL2         window, input, audio                              zlib licence, https://www.libsdl.org
+             the packaged folder carries the "mingw" development package unchanged (tools/SDL2)
+w64devkit    portable MinGW-w64 gcc toolchain                  mostly GPL/LGPL with the GCC runtime library exception;
+             https://github.com/skeeto/w64devkit (its build scripts are public domain). The packaged folder carries an
+             unmodified copy (tools/toolchain), trimmed of unused parts when built with --slim. The source of every component
+             is available from that project and from the GNU, MinGW-w64 and other upstream projects it builds.
+Python       the "embeddable package", PSF licence             https://www.python.org (tools/python)
+PyInstaller  makes the launcher exe; GPL-2.0 with the special exception that allows the produced programs to be
+             distributed under other terms, https://pyinstaller.org
+Mesen2       an SNES emulator (GPL-3.0, https://github.com/SourMesen/Mesen2) was used by the author, on his own cartridge
+             dump, to record which parts of the game code run. Its output, log.cdl, is a list of code/data flags (one byte of
+             flags per ROM byte) and contains no game code or data. No Mesen2 code is used in this project.
 
-"Axelay" is a game by Konami. This is an unofficial fan project, not affiliated with or endorsed by Konami.
-No ROM or game data is included or distributed.
+Each component keeps its own licence terms; where the licence text is part of a component, it is kept inside that
+component's folder in the packaged download.
