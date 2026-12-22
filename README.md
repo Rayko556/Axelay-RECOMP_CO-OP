@@ -74,6 +74,14 @@ Controllers work too (the first one is player 1, the second player 2; or choose 
 
 During play: **F2** co-op on/off (testing), **F3** player 2 can be hit, **F4** player 2 in blue, **F5** next camera mode, **F11** fullscreen, **Esc** quit.
 
+## Achievements
+Achievements only work when the game is started from RecompLauncher. If you run `axelay.exe` or `Axelay Launcher.exe` directly, the game plays normally and nothing is tracked. (Achievements use Recomp Achievements by Ripalda, built in. The list is in `achievements/axelay-list.json`.)
+- Any mode: clear stages 1-5, beat the game.
+- Two players: clear a stage together; beat the game in co-op on Easy, Normal or Hard; fly Stage 1's tight turns and Stage 3's pipe corridors without a hit.
+- Hard challenges: beat the game on Hard solo; beat it in co-op on Hard with enemy health at +50% or Double.
+- Turning off "enemies can hit player 2" makes unlocks Casual (kept, but not counted for leaderboards).
+- When started by RecompLauncher, the game talks to it over a local pipe on the same PC. It makes no internet connections.
+
 ## Credits and licences
 
 The original code here is under the **MIT licence** (see `LICENSE`). Third-party components and their licences are listed in `NOTICE.txt`: LakeSnes (MIT), SDL2 (zlib), w64devkit/MinGW-w64 (GPL and others), Python (PSF), PyInstaller. The code/data log was recorded with [Mesen2](https://github.com/SourMesen/Mesen2), whose code is not used here.
