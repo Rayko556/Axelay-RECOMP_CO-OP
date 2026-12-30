@@ -38,7 +38,7 @@
       "tools/python/python.exe"
     ],
     "args": [
-      "tools/src/build_from_rom.py",
+      "{install}/tools/src/build_from_rom.py",
       "--prepare",
       "--game={input:game}",
       "--work={install}/game"
